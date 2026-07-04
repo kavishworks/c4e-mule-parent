@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- =====================================================================
+         C4E MULE PARENT POM
+         Owned by the Center for Enablement. Defines the org-wide testing
+         standard ONCE. Every Mule app inherits from this - no app copies the
+         coverage config. Raise the bar here, publish a new version, and the
+         whole estate picks it up by bumping one <parent> version number.
+
+         groupId MUST be the Anypoint org id so this can be published to
+         Exchange and resolved as a parent by every app.
+         Org rotated 2026-07-04; old (expired) org was
+         f1a1a380-4a17-401e-b110-4ca2e9c74c69.
+         ===================================================================== -->
+    <groupId>b427a410-6d5a-46ee-b765-cf8b0e67b394</groupId>
+    <artifactId>c4e-mule-parent</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>C4E Mule Parent</name>
+
+    <!-- Where the C4E publishes THIS parent pom in Exchange -->
+    <distributionManagement>
+        <repository>
+            <id>anypoint-exchange-v3</id>
+            <name>Anypoint Exchange</name>
+            <url>https://maven.anypoint.mulesoft.com/api/v3/organizations/b427a410-6d5a-46ee-b765-cf8b0e67b394/maven</url>
+            <layout>default</layout>
+        </repository>
+    </distributionManagement>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <java.version>17</java.version>
+
+        <!-- Standard toolchain versions - governed centrally -->
+        <mule.version>4.9.0</mule.version>
+        <app.runtime>4.9.15</app.runtime>
+        <mule.maven.plugin.version>4.7.0</mule.maven.plugin.version>
+        <munit.version>3.7.0</munit.version>
+
+        <!-- ===== THE COVERAGE STANDARD =====================================
+             Safe defaults: report coverage but DON'T block. A build only
+             enforces the gate when a profile (prod) overrides these. This
+             means an app that forgets to pick a profile fails OPEN (reports,
+             doesn't block) rather than silently claiming to be gated.
+             ================================================================= -->
+        <munit.coverage.required>0</munit.coverage.required>
+        <munit.coverage.failBuild>false</munit.coverage.failBuild>
+    </properties>
+
+    <!-- Plugins here are INHERITED by every child app. This is why apps
+         need zero coverage config of their own. -->
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>com.mulesoft.munit.tools</groupId>
+                <artifactId>munit-maven-plugin</artifactId>
+                <version>${munit.version}</version>
+                <executions>
+                    <execution>
+                        <id>test</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                            <goal>coverage-report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <runtimeVersion>${app.runtime}</runtimeVersion>
+                    <skipMunitTests>false</skipMunitTests>
+                    <coverage>
+                        <runCoverage>true</runCoverage>
+                        <!-- Both driven by properties -> profiles flip them per env -->
+                        <failBuild>${munit.coverage.failBuild}</failBuild>
+                        <requiredApplicationCoverage>${munit.coverage.required}</requiredApplicationCoverage>
+                        <requiredResourceCoverage>${munit.coverage.required}</requiredResourceCoverage>
+                        <requiredFlowCoverage>${munit.coverage.required}</requiredFlowCoverage>
+                        <formats>
+                            <format>html</format>
+                            <format>sonar</format>
+                            <format>json</format>
+                        </formats>
+                    </coverage>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <!-- ===== ENVIRONMENT PROFILES ==========================================
+         The switch that makes the gate environment-aware. Same code, same
+         pom - the profile decides whether 80% is enforced.
+           mvn clean test -Pdev    -> report only, NEVER blocks
+           mvn clean test -Pprod   -> 80% mandatory, build fails below it
+         ===================================================================== -->
+    <profiles>
+        <profile>
+            <id>dev</id>
+            <properties>
+                <munit.coverage.failBuild>false</munit.coverage.failBuild>
+                <munit.coverage.required>0</munit.coverage.required>
+            </properties>
+        </profile>
+        <profile>
+            <id>prod</id>
+            <properties>
+                <munit.coverage.failBuild>true</munit.coverage.failBuild>
+                <munit.coverage.required>80</munit.coverage.required>
+            </properties>
+        </profile>
+    </profiles>
+
+    <!-- MUnit test dependencies - inherited so apps don't re-declare them.
+         (App-specific runtime deps like connectors stay in the app pom.) -->
+    <dependencies>
+        <dependency>
+            <groupId>com.mulesoft.munit</groupId>
+            <artifactId>munit-tools</artifactId>
+            <version>${munit.version}</version>
+            <classifier>mule-plugin</classifier>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.mulesoft.munit</groupId>
+            <artifactId>munit-runner</artifactId>
+            <version>${munit.version}</version>
+            <classifier>mule-plugin</classifier>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mule.weave</groupId>
+            <artifactId>assertions</artifactId>
+            <version>1.2.1</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <!-- Repositories inherited by every app: Exchange, MuleSoft releases,
+         and the EE nexus repo that hosts the runtime BOMs MUnit needs.
+         Credentials for nexus-repo / anypoint-exchange-v3 come from
+         ~/.m2/settings.xml (local) or .github/settings.xml (CI). -->
+    <repositories>
+        <repository>
+            <id>anypoint-exchange-v3</id>
+            <name>Anypoint Exchange</name>
+            <url>https://maven.anypoint.mulesoft.com/api/v3/maven</url>
+            <layout>default</layout>
+        </repository>
+        <repository>
+            <id>mulesoft-releases</id>
+            <name>MuleSoft Releases Repository</name>
+            <url>https://repository.mulesoft.org/releases/</url>
+            <layout>default</layout>
+        </repository>
+        <repository>
+            <id>nexus-repo</id>
+            <name>MuleSoft Enterprise Releases</name>
+            <url>https://repository.mulesoft.org/nexus-ee/content/repositories/releases-ee/</url>
+            <layout>default</layout>
+        </repository>
+    </repositories>
+
+    <pluginRepositories>
+        <pluginRepository>
+            <id>mulesoft-releases</id>
+            <name>MuleSoft Releases Repository</name>
+            <url>https://repository.mulesoft.org/releases/</url>
+        </pluginRepository>
+        <pluginRepository>
+            <id>mulesoft-plugin</id>
+            <name>MuleSoft Plugin Repository</name>
+            <url>https://repository.mulesoft.org/nexus/content/repositories/public/</url>
+        </pluginRepository>
+    </pluginRepositories>
+
+</project>
